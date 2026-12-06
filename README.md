@@ -129,6 +129,15 @@ uv run python -c "from pawn.engine import Engine, puzzle_accuracy; from pawn.mod
 uv run play.py weights/pawn-1m --levels 1600 1900 2200 --games 200 --avoid-repetition
 ```
 
+**Use it in a chess GUI (UCI):**
+
+```bash
+uv run --directory /path/to/pawn uci.py
+```
+
+Point Cute Chess, Arena or any other UCI GUI at that command. There is no search, so time
+controls are ignored and every move comes back instantly.
+
 **Reproduce training:**
 
 ```bash
@@ -151,6 +160,7 @@ the first ~120K positions of the dump as a validation set.
 | `prep.py` | Streams the Lichess dump into training shards |
 | `train.py` | Training loop with validation and puzzle checkpoints |
 | `play.py` | Matches against Stockfish with Elo estimation |
+| `uci.py` | UCI front-end for chess GUIs |
 | `demo.py`, `pawn/demo.html` | Browser demo |
 | `weights/` | Final model (2MB) |
 | `results/` | Training logs, ablations and match results |
