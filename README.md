@@ -165,3 +165,13 @@ Attention Bias the model uses. Training data comes from the Lichess evaluation d
 ## License
 
 MIT
+
+
+## Star history
+
+<a href="https://gitstars.io/repo/github/d3xvn/pawn">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://gitstars.io/api/embed/gitstars.svg?provider=github&repo=d3xvn%2Fpawn&theme=dark&range=90d&metric=stars">
+    <img alt="GitHub star history for d3xvn/pawn" src="https://gitstars.io/api/embed/gitstars.svg?provider=github&repo=d3xvn%2Fpawn&theme=light&range=90d&metric=stars">
+  </picture>
+</a>
