@@ -133,6 +133,11 @@ uv run python -c "from pawn.engine import Engine, puzzle_accuracy; from pawn.mod
 uv run play.py weights/pawn-1m --levels 1600 1900 2200 --games 200 --avoid-repetition
 ```
 
+To replay the games in a chess GUI, add `--pgn matches.pgn`. This writes one
+PGN game per board, grouped by Stockfish level, with colors, results and moves.
+Games stopped at the ply cap are recorded as adjudicated draws. The file must
+not already exist, so an earlier match is never overwritten.
+
 **Reproduce training:**
 
 ```bash

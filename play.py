@@ -7,6 +7,7 @@ import argparse
 import math
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 
 import chess
 import chess.engine
@@ -14,6 +15,7 @@ import numpy as np
 
 from pawn.engine import Engine
 from pawn.model import load
+from pawn.pgn import write_games
 
 
 def play_level(engine, level, games, movetime, open_plies, temp, seed, avoid_repetition):
@@ -78,14 +80,28 @@ def main():
     ap.add_argument("--open-plies", type=int, default=8, help="plies sampled with temperature for variety")
     ap.add_argument("--temp", type=float, default=0.5)
     ap.add_argument("--avoid-repetition", action="store_true")
+    ap.add_argument("--pgn", metavar="FILE", help="save all match games to a new PGN file")
     args = ap.parse_args()
 
+    # Never truncate an earlier evaluation, and do not require a file for normal play.
+    try:
+        output = open(args.pgn, "x", encoding="utf-8") if args.pgn else nullcontext()
+    except OSError as error:
+        ap.error(str(error))
+    with output as pgn:
+        run_matches(args, pgn)
+
+
+def run_matches(args, pgn):
     engine = Engine(load(args.checkpoint))
     results = []
     for k, level in enumerate(args.levels):
-        w, d, l, s, draws, _ = play_level(
+        w, d, l, s, draws, games = play_level(
             engine, level, args.games, args.movetime, args.open_plies, args.temp, k, args.avoid_repetition
         )
+        if pgn is not None:
+            write_games(pgn, games, level)
+            pgn.flush()
         perf = level + 400 * math.log10(max(s, 1e-3) / max(1 - s, 1e-3))
         print(f"vs SF {level}: +{w} ={d} -{l}  score {s:.3f}  perf {perf:.0f}  draws {dict(draws)}", flush=True)
         results.append((level, s, args.games))
