@@ -156,6 +156,7 @@ the first ~120K positions of the dump as a validation set.
 | `train.py` | Training loop with validation and puzzle checkpoints |
 | `play.py` | Matches against Stockfish with Elo estimation |
 | `demo.py`, `pawn/demo.html` | Browser demo |
+| `pawn/openings.py`, `pawn/openings.tsv` | Opening names shown in the demo (Lichess chess-openings, CC0) |
 | `weights/` | Final model (2MB) |
 | `results/` | Training logs, ablations and match results |
 
@@ -164,7 +165,8 @@ the first ~120K positions of the dump as a validation set.
 Built on ideas from [Grandmaster-Level Chess Without Search](https://arxiv.org/abs/2402.04494)
 (Ruoss et al.), whose puzzle set we use for evaluation, and
 [Chessformer](https://arxiv.org/abs/2605.19091) (Leela Chess Zero / Maia), whose Geometric
-Attention Bias the model uses. Training data comes from the Lichess evaluation database (CC0).
+Attention Bias the model uses. Training data comes from the Lichess evaluation database (CC0), and the demo's
+opening names from the [Lichess chess-openings](https://github.com/lichess-org/chess-openings) dataset (CC0).
 
 ## License
 
