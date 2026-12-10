@@ -27,6 +27,7 @@ def state(board: chess.Board, engine: Engine):
     _, val, _ = engine.logits([board])
     white_wp = float(val[0]) if board.turn == chess.WHITE else 1 - float(val[0])
     out = board.outcome(claim_draw=True)
+    cands = [] if out else engine.move_win_probs(board)
     return {
         "fen": board.fen(),
         "moves": [m.uci() for m in board.move_stack],
@@ -38,6 +39,7 @@ def state(board: chess.Board, engine: Engine):
         "result": out.result() if out else None,
         "reason": out.termination.name.lower().replace("_", " ") if out else None,
         "white_win_prob": white_wp,
+        "candidates": [{"san": board.san(m), "uci": m.uci(), "policy": p, "win": w} for m, p, w in cands],
     }
 
 

@@ -64,6 +64,33 @@ class Engine:
             out.append(legal[k][1])
         return out
 
+    def move_win_probs(self, board: chess.Board) -> list[tuple[chess.Move, float, float]]:
+        """(move, policy prob, win prob after it) per legal move, best first. Finished games are scored by
+        the rules, the rest by the value head in one batch; under-promotions are dropped, as in best_moves."""
+        legal = legal_moves(board, board.turn == chess.BLACK)
+        if not legal:
+            return []
+        children, wins = [], []
+        for _, mv in legal:
+            board.push(mv)
+            end = board.outcome(claim_draw=True)
+            if end is None:
+                children.append(board.copy(stack=False))
+                wins.append(None)
+            else:
+                wins.append(0.5 if end.winner is None else 1.0)
+            board.pop()
+        pol, val, _ = self.logits([board] + children)
+        scores = pol[0][[i for i, _ in legal]]
+        p = np.exp(scores - scores.max())
+        p /= p.sum()
+        res, k = [], 1
+        for (_, mv), q, w in zip(legal, p, wins):
+            if w is None:
+                w, k = 1 - float(val[k]), k + 1
+            res.append((mv, float(q), w))
+        return sorted(res, key=lambda r: -r[2])
+
 
 def puzzle_accuracy(engine: Engine, path: str = "data/puzzles.csv", limit: int | None = None):
     """DeepMind's protocol: Moves[0] is the opponent's move, the model plays every odd ply and

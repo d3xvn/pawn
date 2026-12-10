@@ -120,6 +120,9 @@ data prep, `stockfish` and `zstd` (`brew install stockfish zstd`).
 uv run demo.py            # http://localhost:8000
 ```
 
+The demo also ranks the side to move's moves by the value head's win probability after each one
+(`Engine.move_win_probs`). Pawn itself still plays the policy's top move.
+
 **Score puzzles:**
 
 ```bash
@@ -151,7 +154,7 @@ the first ~120K positions of the dump as a validation set.
 |---|---|
 | `pawn/board.py` | Board encoding, move indexing, centipawn-to-win-probability conversion |
 | `pawn/model.py` | The model, plus saving and loading |
-| `pawn/engine.py` | Batched move selection with legal-move masking; puzzle scoring |
+| `pawn/engine.py` | Batched move selection with legal-move masking; per-move win probabilities; puzzle scoring |
 | `prep.py` | Streams the Lichess dump into training shards |
 | `train.py` | Training loop with validation and puzzle checkpoints |
 | `play.py` | Matches against Stockfish with Elo estimation |
