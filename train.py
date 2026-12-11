@@ -1,6 +1,12 @@
 """Train Pawn on preprocessed Stockfish evaluations.
 
     uv run train.py --name pawn1m_180m --positions 180000000
+
+Continue a finished run on new data (its learning rate already decayed to zero,
+so this re-warms to a lower peak and decays again):
+
+    uv run train.py --name pawn1m_250m --init checkpoints/pawn1m_180m --data data/evals_250m \
+      --positions 70000000 --muon-lr 0.01 --adam-lr 1.5e-3 --decay-frac 0.5
 """
 
 import argparse
@@ -18,7 +24,7 @@ import numpy as np
 from mlx.utils import tree_map, tree_map_with_path
 
 from pawn.engine import Engine, puzzle_accuracy
-from pawn.model import Config, Pawn, count_params, save
+from pawn.model import Config, Pawn, count_params, load, save
 
 PAD = 65535
 
@@ -79,12 +85,21 @@ def main():
     ap.add_argument("--layers", type=int, default=8)
     ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--no-gab", action="store_true")
+    ap.add_argument("--init", help="start from a saved checkpoint (path without extension)")
     args = ap.parse_args()
 
-    cfg = Config(dim=args.dim, layers=args.layers, heads=args.heads, gab=not args.no_gab)
-    model = Pawn(cfg)
+    if args.init:
+        if os.path.abspath(args.init) == os.path.abspath(f"checkpoints/{args.name}"):
+            raise SystemExit("--name must differ from --init, or the starting checkpoint gets overwritten")
+        model = load(args.init)
+        model.train()
+        model.update(tree_map(lambda x: x.astype(mx.float32), model.parameters()))
+        cfg = model.cfg
+    else:
+        cfg = Config(dim=args.dim, layers=args.layers, heads=args.heads, gab=not args.no_gab)
+        model = Pawn(cfg)
     n_params = count_params(model)
-    print(f"{args.name}: {n_params:,} params {asdict(cfg)}", flush=True)
+    print(f"{args.name}: {n_params:,} params {asdict(cfg)} init={args.init}", flush=True)
 
     shards = sorted(glob.glob(os.path.join(args.data, "train_*.npz")))
     train = load_split(shards)

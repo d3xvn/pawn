@@ -45,12 +45,27 @@ different ways, so treat the rest as rough placement.
 | [searchless-chess ViT-Small](https://github.com/mateuszgrzyb-pl/searchless-chess) | 2.64M | ~1817 estimated from puzzles | Same method, different puzzles |
 | [searchless-chess ViT-Medium](https://github.com/mateuszgrzyb-pl/searchless-chess) | 9.5M | ~1960 estimated from puzzles | Same method, different puzzles |
 | [chess-lm XS](https://huggingface.co/sinha/chess-lm) (move-list LLM) | 5.2M | ~1182 vs fixed-strength Stockfish | Similar scale, different settings |
-| [Chessformer GAB-2.5M](https://arxiv.org/abs/2605.19091) | 2.5M | 61.5% puzzles | Different puzzle set |
+| [Chessformer GAB-2.5M](https://arxiv.org/abs/2605.19091) | 2.5M | 61.5% DeepMind puzzles | Puzzles: yes |
 
 Using the same "puzzle rating solved half the time" estimate as searchless-chess, Pawn lands
 at roughly 1880–1960. We are not aware of a published searchless model under 1M parameters
-that reports stronger results, but small Leela Chess Zero networks and Maia-1 have not yet been
-measured under the same settings.
+that reports stronger results.
+
+### Against Maia and small Lc0 networks
+
+Head-to-head with no search on either side: every engine plays the top move of its policy head
+(Lc0 at 1 node). 100 games per opponent from 50 distinct openings, each played with both colors.
+
+| Opponent | Params | Pawn's score | W / D / L | Elo difference |
+|---|---|---|---|---|
+| [Maia-1900](https://github.com/CSSLab/maia-chess) | 0.87M | 91% | 86 / 10 / 4 | +402 |
+| [Lc0 11258-64x6-se](https://github.com/dkappe/leela-chess-weights) | 4.6M | 87% | 78 / 18 / 4 | +330 |
+| [Lc0 11258-96x8-se](https://github.com/dkappe/leela-chess-weights) | 5.6M | 75% | 59 / 32 / 9 | +191 |
+| [Lc0 11258-128x10-se](https://github.com/dkappe/leela-chess-weights) | 7.3M | 57% | 37 / 40 / 23 | +49 |
+
+Most of the Lc0 networks' parameters sit in one 3.8M fully connected policy layer; their
+residual towers are 0.5M–3.1M. Maia predicts human moves at a target rating rather than the
+best move, so it's the closest match in size but not in goal.
 
 ### Caveats
 
@@ -63,6 +78,60 @@ measured under the same settings.
   repeat a position whenever the value head thinks it's winning.
 - **Pawns always promote to a queen.** The move head scores from-square/to-square pairs, so
   under-promotions share a slot with queen promotion.
+
+## Optional: Pawn with search
+
+Everything above is searchless. As a separate mode, [`pawn/search.py`](pawn/search.py) adds
+AlphaZero/Lc0-style tree search (PUCT): the move head proposes moves, the value head scores the
+positions it reaches, and positions repeated in the game or along a search line count as draws.
+Every number here is labelled by **nodes**, the number of positions the network evaluates per
+move. The searchless model is 1 node. Full results are in [`results/search.md`](results/search.md).
+
+| Nodes per move | DeepMind puzzles |
+|---|---|
+| 1 (no search) | 74.6% |
+| 16 | 82.9% |
+| 64 | 90.0% |
+| 256 | 95.0% |
+
+At equal search, both sides evaluating 256 nodes per move, against the same opponents and
+openings as above (Lc0 starts every move with a fresh tree, as Pawn does):
+
+| Opponent | Params | Pawn's score | W / D / L | Elo difference |
+|---|---|---|---|---|
+| Maia-1900 | 0.87M | 92.5% | 87 / 11 / 2 | +436 |
+| Lc0 11258-64x6-se | 4.6M | 78.5% | 67 / 23 / 10 | +225 |
+| Lc0 11258-96x8-se | 5.6M | 72% | 56 / 32 / 12 | +164 |
+| Lc0 11258-128x10-se | 7.3M | 56.5% | 40 / 33 / 27 | +45 |
+
+Against the largest of these, Lc0 128x10, at other node counts (both sides equal):
+
+| Nodes per move | 1 | 64 | 128 | 256 | 1024 |
+|---|---|---|---|---|---|
+| Pawn's score | 59% | 37.5% | 47% | 56.5% | 58% |
+
+Pawn keeps a steady edge with no search and from 256 nodes up, but falls behind at 64–128
+nodes. The 1-, 64- and 128-node scores average two sets of 50 openings. Pawn's value head is
+noticeably worse on the tactical positions search visits than on positions from real games
+(value loss 0.58 against 0.53), and with few nodes the search can't explore enough to correct
+it. Fine-tuning on 170K search positions labelled by Stockfish at depth 10 fixed the loss on
+those positions but made play worse, so the released weights are unchanged.
+
+Against fixed-strength Stockfish 19 (100 games per level), 256 nodes scores 49% at UCI_Elo 3000
+and 41% at 3190, an estimate of about 3060 on that scale, against about 2109 without search.
+That's near the top of Stockfish's limited-strength range, and three quarters of the draws are
+repetitions, so treat it as rough.
+
+The search settings (`c_init` 0.8, first-play-urgency reduction 0.6, policy temperature 1.3) were
+tuned on the first 1,000 puzzles with [`tune_search.py`](tune_search.py). The tuning moved the
+256-node score against Lc0 128x10 from 42% to 57%.
+
+```bash
+uv run play.py weights/pawn-1m --search mcts --nodes 256 --levels 3000 3190 --games 100
+uv run play.py weights/pawn-1m --search mcts --nodes 256 --lc0 maia-1900.pb.gz --lc0-nodes 256
+```
+
+Lc0/Maia matches need `brew install lc0` and the network files from the links above.
 
 ## Architecture
 
@@ -79,7 +148,7 @@ An encoder-only transformer over the 64 squares, always seen from the side to mo
 - **Move head:** a bilinear from-square/to-square score, giving 4096 logits for about 6K
   parameters. Illegal moves are masked at inference.
 - **Value head:** predicts the side to move's win probability. It's trained as an auxiliary
-  loss and used only by the repetition filter.
+  loss and used by the repetition filter and the optional search.
 
 Ablations, each trained on the same 2M positions:
 
@@ -107,7 +176,10 @@ Ablations, each trained on the same 2M positions:
   at about 5,000 positions per second, about 10 hours in total.
 
 Going from 60M to 180M positions raised puzzle accuracy from 71.9% to 74.6% and gained about
-36 Elo against Stockfish. Validation loss was still falling at the end of the run.
+36 Elo against Stockfish. Continuing from the final model on the next 70M positions of the
+dump (re-warmed to a 10× lower learning rate, then decayed again) did not help: validation loss
+went from 1.5086 to 1.5129 and puzzles from 74.6% to 74.2%. At this size, more data of the same
+kind looks close to exhausted.
 
 ## Usage
 
@@ -154,7 +226,10 @@ the first ~120K positions of the dump as a validation set.
 | `pawn/engine.py` | Batched move selection with legal-move masking; puzzle scoring |
 | `prep.py` | Streams the Lichess dump into training shards |
 | `train.py` | Training loop with validation and puzzle checkpoints |
-| `play.py` | Matches against Stockfish with Elo estimation |
+| `pawn/search.py` | Optional tree search (PUCT) on top of the model |
+| `play.py` | Matches against Stockfish or Lc0/Maia networks, with Elo estimation |
+| `tune_search.py` | Grid search over search settings on the puzzles |
+| `search_data.py` | Collects positions from Pawn's search and labels them with Stockfish |
 | `demo.py`, `pawn/demo.html` | Browser demo |
 | `weights/` | Final model (2MB) |
 | `results/` | Training logs, ablations and match results |
