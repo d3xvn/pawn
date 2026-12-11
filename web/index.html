@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play Pawn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Space+Grotesk:wght@400;500;700&family=Instrument+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7ece6,#141a16);--panel:light-dark(#ffffff,#1d2520);--ink:light-dark(#18201b,#e9ede8);--mute:light-dark(#5b665e,#97a39a);--line:light-dark(#cfd8d0,#2e3a32);--lt:#fcf5dd;--dk:#5b8eee;--brass:#e0b43a;--last:#ffd340;--accent:light-dark(#1f6b45,#5fc48d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding-block:clamp(16px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:16px}
+h1{font-size:clamp(30px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0}
+.sub{color:var(--mute);margin:0}
+:root{--S:max(280px,min(680px,calc(100svh - 130px)))}
+.game{display:grid;grid-template-columns:minmax(0,var(--S)) minmax(260px,320px);gap:clamp(16px,3vw,32px);align-items:start;justify-content:center}
+.boardcol{display:grid;grid-template-columns:22px minmax(0,1fr);gap:17px;width:100%}
+.evalbar{position:relative;margin-block:-4px;border-radius:4px;overflow:hidden;background:#2a2a2a;border:1px solid var(--line)}
+.evalbar .w{position:absolute;left:0;right:0;bottom:0;background:#f3f1ea;transition:height .35s}
+.evalbar.flip .w{bottom:auto;top:0}
+#board{position:relative;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));container-type:inline-size;border-radius:1px;overflow:hidden;box-shadow:0 0 0 4px #111;touch-action:none;user-select:none;-webkit-user-select:none}
+.boardcol{-webkit-user-select:none;user-select:none}
+#board,#board *{-webkit-user-drag:none}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
+.sq.last::before,.sq.sel::before,.sq.chk::before{content:"";position:absolute;inset:0}
+.sq.last::before{background:var(--last)}
+.sq.sel::before{background:#ffd340;opacity:.75}
+.sq.chk::before{background:radial-gradient(circle,rgba(220,40,30,.95) 0%,rgba(220,40,30,0) 72%)}
+.sq.tg::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,30,20,.28);z-index:3;pointer-events:none}
+.sq.tg.occ::after{width:92%;height:92%;background:none;border:max(4px,.6vmin) solid rgba(20,30,20,.28)}
+.pc{position:relative;z-index:2;width:92%;height:92%;pointer-events:none;-webkit-user-drag:none;filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.22))}
+.co{position:absolute;font:600 11px/1 "Instrument Sans",sans-serif;z-index:1;pointer-events:none}
+.co.f{right:3px;bottom:3px}.co.r{left:3px;top:3px}
+.sq.l .co{color:var(--dk)}.sq.d .co{color:var(--lt)}
+.drag{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-55%) scale(1.12)}
+#load{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(20,26,22,.55);color:#fff;font-weight:600;text-align:center;padding:16px}
+#load[hidden]{display:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.status{font-size:20px;font-weight:700;line-height:1.25;min-height:50px}
+.status small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:600 15px/1 "Instrument Sans",sans-serif;padding:12px 10px;min-height:44px;white-space:nowrap;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button.pri{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#0e1a13)}
+button:disabled{opacity:.45;cursor:default}
+.wp{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.wp b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sheet{font:500 14px/1.7 "JetBrains Mono",ui-monospace,monospace;max-height:min(300px,34svh);overflow-y:auto;border-top:1px solid var(--line);padding-top:10px;display:grid;grid-template-columns:3ch 1fr 1fr;column-gap:10px}
+.sheet .n{color:var(--mute)}
+.sheet .cur{background:var(--last);border-radius:3px;padding:0 3px;margin:0 -3px}
+.empty{grid-column:1/-1;color:var(--mute);font-family:"Instrument Sans",sans-serif}
+.note{flex-basis:100%;font-size:12px;line-height:1.5;color:var(--mute);margin:0}
+.dots::after{content:"";animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.mv{position:absolute;z-index:6;display:flex;align-items:center;justify-content:center;pointer-events:none;will-change:transform}
+.mv>div{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+footer{display:flex;flex-wrap:wrap;gap:8px 32px;margin-top:clamp(20px,3vw,32px);padding-top:12px;border-top:1px solid var(--line)}
+footer a{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;line-height:1.25}
+footer a:hover span{text-decoration:underline}
+footer a svg{width:22px;height:22px;flex:none;fill:currentColor}
+footer small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.enum{position:absolute;left:0;right:0;z-index:1;text-align:center;font:700 10px/1 "Instrument Sans",sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;pointer-events:none}
+.enum.at-bottom{bottom:5px}.enum.at-top{top:5px}
+.enum.on-w{color:#1b1712}.enum.on-b{color:#f3f1ea}
+#evalcp{font-variant-numeric:tabular-nums}
+.wide{grid-column:1/-1}
+.hcrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hclabel{font-size:14px;color:var(--mute)}
+.hcpieces{display:flex;gap:2px}
+.impbox,.review{display:flex;flex-direction:column;gap:10px}
+.impbox textarea{width:100%;min-height:120px;font:15px/1.45 "JetBrains Mono",ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.impact{display:flex;flex-wrap:wrap;gap:8px}
+.filebtn{display:inline-flex;align-items:center;font:600 15px/1 "Instrument Sans",sans-serif;padding:12px 14px;min-height:44px;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+.filebtn:hover{border-color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.err{font-size:14px;color:light-dark(#b42318,#ff8a7a);margin:0}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.nav button{font-size:20px}
+#graph{display:block;width:100%;height:56px;border-radius:6px;cursor:pointer;border:1px solid var(--line)}
+.sheet{position:relative}
+.sheet [data-ply]{cursor:pointer;border-radius:3px}
+.sheet [data-ply]:hover{background:color-mix(in srgb,var(--last) 50%,transparent)}
+.arrow{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+body.dropping .panel{outline:2px dashed var(--accent);outline-offset:4px}
+/* Poster theme, taken from the repo's Pawn vs Stockfish GIF: cream ground, black outlines with hard offset shadows, green and yellow accents */
+:root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light;--bg:#f4ecd9;--panel:#fefefc;--ink:#111;--mute:#4a463d;--line:#111;--accent:#3cdf98;--hard:#111}
+body{font-family:"Space Grotesk","Instrument Sans",system-ui,sans-serif}
+h1,.status,button,.filebtn,footer a{font-family:"Archivo","Space Grotesk",sans-serif;font-stretch:112%}
+h1{font-weight:800;text-transform:uppercase;letter-spacing:-.01em;font-size:clamp(28px,4vw,40px)}
+.sub{color:var(--mute)}
+#board{box-shadow:0 0 0 4px var(--hard),10px 10px 0 4px var(--hard)}
+.evalbar{border:3px solid var(--hard);border-radius:0;background:#111}
+.evalbar .w{background:#fefefc}
+.panel{border:3px solid var(--hard);border-radius:0;box-shadow:8px 8px 0 var(--hard);background:var(--panel)}
+.status{font-weight:800;text-transform:uppercase;letter-spacing:.01em;font-size:20px}
+.status small{font-family:"Space Grotesk",sans-serif;font-stretch:100%;text-transform:none;letter-spacing:0;font-weight:400;color:var(--mute);margin-top:4px}
+.status small b{color:var(--ink)}
+button,.filebtn{border:2.5px solid var(--hard);border-radius:0;background:#fefefc;color:#111;box-shadow:3px 3px 0 var(--hard);font-weight:800;font-size:12.5px;text-transform:uppercase;letter-spacing:.01em;white-space:normal;line-height:1.15;padding:10px 8px;transition:transform .08s,box-shadow .08s}
+button:hover,.filebtn:hover{border-color:var(--hard);transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--hard)}
+button:active,.filebtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--hard)}
+button.pri{background:#3cdf98;color:#111;border-color:var(--hard)}
+#imp{background:#ffd340}
+button:disabled{opacity:.35;box-shadow:none;transform:none}
+.nav button{font-size:22px;font-weight:800}
+#evalcp{background:#ffd340;border:2px solid var(--hard);padding:1px 6px;margin-left:4px}
+.wp{color:var(--ink)}
+.sheet{border-top:3px solid var(--hard)}
+.sheet .cur{background:#ffd340}
+#graph{border:3px solid var(--hard);border-radius:0}
+.impbox textarea{border:2.5px solid var(--hard);border-radius:0;background:#fffdf6}
+footer{border-top:3px solid var(--hard)}
+footer a{font-weight:800;text-transform:uppercase;font-size:14px;letter-spacing:.02em}
+footer small{font-family:"Space Grotesk",sans-serif;font-stretch:100%;text-transform:none;letter-spacing:0;font-size:13px}
+.widebtn{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:8px}
+.widebtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2}
+body.theater .game{grid-template-columns:minmax(0,1fr)}
+body.theater .boardcol{width:100%}
+body.theater .panel{width:100%;max-width:none}
+@media(max-width:720px){.widebtn{display:none}}
+@media(prefers-reduced-motion:reduce){button,.filebtn{transition:none}}
+.hcp,.hcp:hover,.hcp:active{width:38px;min-height:0;height:52px;padding:2px 0 0;border:0;background:none;box-shadow:none;transform:none;display:flex;flex-direction:column;align-items:center;gap:0;cursor:pointer}
+.hcp:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.hcp img{width:34px;height:34px;pointer-events:none;transition:opacity .12s}
+.hcp .x{height:14px;font:800 15px/14px "Archivo",sans-serif;color:#e5484d;visibility:hidden}
+.hcp[aria-pressed=true] img{opacity:.3}
+.hcp[aria-pressed=true] .x{visibility:visible}
+/* Stacked layouts: leave room below the board's hard shadow before the panel */
+@media(max-width:720px),(orientation:portrait) and (max-width:1024px){.game{row-gap:36px}}
+body.theater .game{row-gap:36px}
+.widebtn,.widebtn:hover,.widebtn:active{width:38px;height:38px;min-height:0;padding:0;justify-content:center;border:0;background:none;box-shadow:none;transform:none;color:var(--mute)}
+.widebtn:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.widebtn svg{width:22px;height:22px;stroke-width:2.4}
+.widebtn .col,body.theater .widebtn .exp{display:none}
+body.theater .widebtn .col{display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.promo{position:fixed;z-index:70;display:flex;flex-direction:column;background:var(--panel);outline:3px solid var(--hard);box-shadow:6px 6px 0 3px var(--hard)}
+.promo button,.promo button:hover,.promo button:active{display:block;width:100%;aspect-ratio:1;height:auto;min-height:0;padding:6%;border:0;border-bottom:2px solid var(--hard);border-radius:0;background:#fefefc;box-shadow:none;transform:none}
+.promo button:last-child{border-bottom:0}
+.promo button:hover,.promo button:focus-visible{background:#ffd340;outline:none}
+.promo img{display:block;width:100%;height:100%;pointer-events:none}
+@media(max-width:480px){#board{box-shadow:0 0 0 4px var(--hard),6px 6px 0 4px var(--hard)}.panel{box-shadow:5px 5px 0 var(--hard)}}
+@media(prefers-reduced-motion:reduce){.evalbar .w{transition:none}.dots::after{animation:none;content:"..."}}
+@media(max-width:720px),(orientation:portrait) and (max-width:1024px){.game{grid-template-columns:minmax(0,1fr)}.boardcol{max-width:640px;margin:0 auto}.panel{max-width:640px;width:100%;margin:0 auto}}
+@media(max-height:520px) and (min-width:721px){.wrap{padding-block:10px}header{margin-bottom:8px}h1{font-size:24px}.sub{display:none}:root{--S:max(240px,calc(100svh - 86px))}.panel{padding:12px;gap:10px}.status{min-height:0;font-size:17px}button{min-height:38px;padding:8px 10px}.sheet{max-height:22svh}}
+@media(max-width:480px){.boardcol{grid-template-columns:12px minmax(0,1fr);gap:15px}.co{font-size:9px}.enum{display:none}.status{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Play Pawn</h1>
+    <p class="sub">A 0.94M-parameter chess transformer. One forward pass per move, no search.</p>
+    <button class="widebtn" id="wide" aria-pressed="false" aria-label="Wide board" title="Wide board (T)"><svg class="exp" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="col" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span id="widelbl" class="sr">Wide board</span></button>
+  </header>
+  <div class="game">
+    <div class="boardcol">
+      <div class="evalbar" id="evalbar" title="Pawn's evaluation"><div class="w" id="evalw" style="height:50%"></div><span class="enum" id="enum">0.0</span></div>
+      <div id="board"><div id="load">Loading Pawn<br>0 KB</div></div>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="mblur" x="-60%" y="-20%" width="220%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur id="mblurx" stdDeviation="0 0"/></filter></svg>
+    </div>
+    <aside class="panel">
+      <div class="status" id="status">Loading the model<small>About 2 MB, once.</small></div>
+      <div class="btns">
+        <button class="pri" id="bw">Play as White</button>
+        <button id="bb">Play as Black</button>
+        <button id="undo">Take back</button>
+        <button id="flip">Flip board</button>
+        <button class="wide" id="imp">Import a game (PGN)</button>
+      </div>
+      <div class="hcrow">
+        <span class="hclabel" id="hclbl">Handicap</span>
+        <div class="hcpieces" role="group" aria-labelledby="hclbl">
+          <button class="hcp" data-k="pawn" aria-pressed="false" title="Pawn starts without its f-pawn"><img alt="Pawn"><span class="x" aria-hidden="true">&#x2715;</span></button>
+          <button class="hcp" data-k="knight" aria-pressed="false" title="Pawn starts without a knight"><img alt="Knight"><span class="x" aria-hidden="true">&#x2715;</span></button>
+          <button class="hcp" data-k="bishop" aria-pressed="false" title="Pawn starts without a bishop"><img alt="Bishop"><span class="x" aria-hidden="true">&#x2715;</span></button>
+          <button class="hcp" data-k="rook" aria-pressed="false" title="Pawn starts without a rook"><img alt="Rook"><span class="x" aria-hidden="true">&#x2715;</span></button>
+          <button class="hcp" data-k="queen" aria-pressed="false" title="Pawn starts without its queen"><img alt="Queen"><span class="x" aria-hidden="true">&#x2715;</span></button>
+        </div>
+      </div>
+      <div class="impbox" id="impbox" hidden>
+        <label class="hint" for="pgntext">Paste a PGN, choose a file, or drop a .pgn file anywhere on the page.</label>
+        <textarea id="pgntext" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"></textarea>
+        <div class="impact">
+          <button class="pri" id="pgnload">Load game</button>
+          <label class="filebtn">Choose file<input type="file" id="pgnfile" accept=".pgn,text/plain,application/x-chess-pgn" hidden></label>
+          <button id="pgncancel">Cancel</button>
+        </div>
+        <p class="err" id="pgnerr" hidden></p>
+      </div>
+      <div>
+        <div class="wp"><span>White <b id="wpw">50%</b></span><span>Eval <b id="evalcp">0.0</b></span><span><b id="wpb">50%</b> Black</span></div>
+      </div>
+      <div class="review" id="review" hidden>
+        <svg id="graph" role="img" aria-label="Pawn's evaluation over the game. Click to jump to a move."></svg>
+        <div class="nav">
+          <button id="nfirst" aria-label="First position">&laquo;</button>
+          <button id="nprev" aria-label="Previous move">&lsaquo;</button>
+          <button id="nnext" aria-label="Next move">&rsaquo;</button>
+          <button id="nlast" aria-label="Last position">&raquo;</button>
+        </div>
+        <button id="fromhere">Play from here</button>
+      </div>
+      <div class="sheet" id="sheet"></div>
+    </aside>
+  </div>
+  <footer>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="gh" viewBox="0 0 16 16"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></symbol></svg>
+    <a href="https://github.com/d3xvn/pawn"><svg aria-hidden="true"><use href="#gh"/></svg><span>d3xvn/pawn<small>Model, training code and this page</small></span></a>
+    <a href="https://d3xvn.com/pawn"><svg aria-hidden="true" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.8 2.6 4.2 5.8 4.2 9.5s-1.4 6.9-4.2 9.5c-2.8-2.6-4.2-5.8-4.2-9.5s1.4-6.9 4.2-9.5z"/></svg><span>d3xvn.com/pawn<small>Official demo</small></span></a>
+    <p class="note">Pawn sees only the current position, never the game history, and always promotes to a queen. It runs entirely in your browser. Model by Deven Joshi (MIT). Pieces by Colin M.L. Burnett (GPLv2+).</p>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="pawn-model.js"></script>
+<script>
+{
+const CFG = {"dim": 96, "layers": 8, "heads": 4, "mlp_mult": 2.0, "gab": true, "gab_pool": 4, "gab_hidden": 32, "gab_templates": 16, "policy_dim": 32, "value_dim": 8};
+const PIECES = {"wK": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgdmlld0JveD0iMCAwIDQ1IDQ1Ij48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSI+PHBhdGggc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMTEuNjNWNk0yMCA4aDUiLz48cGF0aCBmaWxsPSIjZmZmIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMjVzNC41LTcuNSAzLTEwLjVjMCAwLTEtMi41LTMtMi41cy0zIDIuNS0zIDIuNWMtMS41IDMgMyAxMC41IDMgMTAuNSIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xMS41IDM3YzUuNSAzLjUgMTUuNSAzLjUgMjEgMHYtN3M5LTQuNSA2LTEwLjVjLTQtNi41LTEzLjUtMy41LTE2IDRWMjd2LTMuNWMtMy41LTcuNS0xMy0xMC41LTE2LTQtMyA2IDUgMTAgNSAxMHoiLz48cGF0aCBkPSJNMTEuNSAzMGM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwbS0yMSAzLjVjNS41LTMgMTUuNS0zIDIxIDAiLz48L2c+PC9zdmc+", "wQ": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9IiNmZmYiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBkPSJNOCAxMmEyIDIgMCAxIDEtNCAwIDIgMiAwIDEgMSA0IDBtMTYuNS00LjVhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAwTTQxIDEyYTIgMiAwIDEgMS00IDAgMiAyIDAgMSAxIDQgME0xNiA4LjVhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAwTTMzIDlhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAwIi8+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIGQ9Ik05IDI2YzguNS0xLjUgMjEtMS41IDI3IDBsMi0xMi03IDExVjExbC01LjUgMTMuNS0zLTE1LTMgMTUtNS41LTE0VjI1TDcgMTR6Ii8+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIGQ9Ik05IDI2YzAgMiAxLjUgMiAyLjUgNCAxIDEuNSAxIDEgLjUgMy41LTEuNSAxLTEuNSAyLjUtMS41IDIuNS0xLjUgMS41LjUgMi41LjUgMi41IDYuNSAxIDE2LjUgMSAyMyAwIDAgMCAxLjUtMSAwLTIuNSAwIDAgLjUtMS41LTEtMi41LS41LTIuNS0uNS0yIC41LTMuNSAxLTIgMi41LTIgMi41LTQtOC41LTEuNS0xOC41LTEuNS0yNyAweiIvPjxwYXRoIGZpbGw9Im5vbmUiIGQ9Ik0xMS41IDMwYzMuNS0xIDE4LjUtMSAyMiAwTTEyIDMzLjVjNi0xIDE1LTEgMjEgMCIvPjwvZz48L3N2Zz4=", "wR": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9IiNmZmYiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTkgMzloMjd2LTNIOXptMy0zdi00aDIxdjR6bS0xLTIyVjloNHYyaDVWOWg1djJoNVY5aDR2NSIvPjxwYXRoIGQ9Im0zNCAxNC0zIDNIMTRsLTMtMyIvPjxwYXRoIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMzEgMTd2MTIuNUgxNFYxNyIvPjxwYXRoIGQ9Im0zMSAyOS41IDEuNSAyLjVoLTIwbDEuNS0yLjUiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMTEgMTRoMjMiLz48L2c+PC9zdmc+", "wB": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48ZyBmaWxsPSIjZmZmIiBzdHJva2UtbGluZWNhcD0iYnV0dCI+PHBhdGggZD0iTTkgMzZjMy4zOS0uOTcgMTAuMTEuNDMgMTMuNS0yIDMuMzkgMi40MyAxMC4xMSAxLjAzIDEzLjUgMiAwIDAgMS42NS41NCAzIDItLjY4Ljk3LTEuNjUuOTktMyAuNS0zLjM5LS45Ny0xMC4xMS40Ni0xMy41LTEtMy4zOSAxLjQ2LTEwLjExLjAzLTEzLjUgMS0xLjM1LjQ5LTIuMzIuNDctMy0uNSAxLjM1LTEuOTQgMy0yIDMtMnoiLz48cGF0aCBkPSJNMTUgMzJjMi41IDIuNSAxMi41IDIuNSAxNSAwIC41LTEuNSAwLTIgMC0yIDAtMi41LTIuNS00LTIuNS00IDUuNS0xLjUgNi0xMS41LTUtMTUuNS0xMSA0LTEwLjUgMTQtNSAxNS41IDAgMC0yLjUgMS41LTIuNSA0IDAgMC0uNS41IDAgMnoiLz48cGF0aCBkPSJNMjUgOGEyLjUgMi41IDAgMSAxLTUgMCAyLjUgMi41IDAgMSAxIDUgMHoiLz48L2c+PHBhdGggc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTE3LjUgMjZoMTBNMTUgMzBoMTVtLTcuNS0xNC41djVNMjAgMThoNSIvPjwvZz48L3N2Zz4=", "wN": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBmaWxsPSIjZmZmIiBkPSJNMjIgMTBjMTAuNSAxIDE2LjUgOCAxNiAyOUgxNWMwLTkgMTAtNi41IDgtMjEiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNMjQgMThjLjM4IDIuOTEtNS41NSA3LjM3LTggOS0zIDItMi44MiA0LjM0LTUgNC0xLjA0Mi0uOTQgMS40MS0zLjA0IDAtMy0xIDAgLjE5IDEuMjMtMSAyLTEgMC00LjAwMyAxLTQtNCAwLTIgNi0xMiA2LTEyczEuODktMS45IDItMy41Yy0uNzMtLjk5NC0uNS0yLS41LTMgMS0xIDMgMi41IDMgMi41aDJzLjc4LTEuOTkyIDIuNS0zYzEgMCAxIDMgMSAzIi8+PHBhdGggZmlsbD0iIzAwMCIgZD0iTTkuNSAyNS41YS41LjUgMCAxIDEtMSAwIC41LjUgMCAxIDEgMSAwbTUuNDMzLTkuNzVhLjUgMS41IDMwIDEgMS0uODY2LS41LjUgMS41IDMwIDEgMSAuODY2LjUiLz48L2c+PC9zdmc+", "wP": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxwYXRoIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSIgZD0iTTIyLjUgOWMtMi4yMSAwLTQgMS43OS00IDQgMCAuODkuMjkgMS43MS43OCAyLjM4QzE3LjMzIDE2LjUgMTYgMTguNTkgMTYgMjFjMCAyLjAzLjk0IDMuODQgMi40MSA1LjAzLTMgMS4wNi03LjQxIDUuNTUtNy40MSAxMy40N2gyM2MwLTcuOTItNC40MS0xMi40MS03LjQxLTEzLjQ3IDEuNDctMS4xOSAyLjQxLTMgMi40MS01LjAzIDAtMi40MS0xLjMzLTQuNS0zLjI4LTUuNjIuNDktLjY3Ljc4LTEuNDkuNzgtMi4zOCAwLTIuMjEtMS43OS00LTQtNHoiLz48L3N2Zz4=", "bK": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgdmlld0JveD0iMCAwIDQ1IDQ1Ij48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSI+PHBhdGggc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMTEuNlY2Ii8+PHBhdGggZmlsbD0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0yMi41IDI1czQuNS03LjUgMy0xMC41YzAgMC0xLTIuNS0zLTIuNXMtMyAyLjUtMyAyLjVjLTEuNSAzIDMgMTAuNSAzIDEwLjUiLz48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTEuNSAzN2EyMi4zIDIyLjMgMCAwIDAgMjEgMHYtN3M5LTQuNSA2LTEwLjVjLTQtNi41LTEzLjUtMy41LTE2IDRWMjd2LTMuNWMtMy41LTcuNS0xMy0xMC41LTE2LTQtMyA2IDUgMTAgNSAxMHoiLz48cGF0aCBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMjAgOGg1Ii8+PHBhdGggc3Ryb2tlPSIjZWNlY2VjIiBkPSJNMzIgMjkuNXM4LjUtNCA2LTkuN0MzNC4xIDE0IDI1IDE4IDIyLjUgMjQuNnYyLjEtMi4xQzIwIDE4IDkuOSAxNCA3IDE5LjljLTIuNSA1LjYgNC44IDkgNC44IDkiLz48cGF0aCBzdHJva2U9IiNlY2VjZWMiIGQ9Ik0xMS41IDMwYzUuNS0zIDE1LjUtMyAyMSAwbS0yMSAzLjVjNS41LTMgMTUuNS0zIDIxIDBtLTIxIDMuNWM1LjUtMyAxNS41LTMgMjEgMCIvPjwvZz48L3N2Zz4=", "bQ": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48ZyBzdHJva2U9Im5vbmUiPjxjaXJjbGUgY3g9IjYiIGN5PSIxMiIgcj0iMi43NSIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iOSIgcj0iMi43NSIvPjxjaXJjbGUgY3g9IjIyLjUiIGN5PSI4IiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMzEiIGN5PSI5IiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMzkiIGN5PSIxMiIgcj0iMi43NSIvPjwvZz48cGF0aCBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTkgMjZjOC41LTEuNSAyMS0xLjUgMjcgMGwyLjUtMTIuNUwzMSAyNWwtLjMtMTQuMS01LjIgMTMuNi0zLTE0LjUtMyAxNC41LTUuMi0xMy42TDE0IDI1IDYuNSAxMy41eiIvPjxwYXRoIHN0cm9rZS1saW5lY2FwPSJidXR0IiBkPSJNOSAyNmMwIDIgMS41IDIgMi41IDQgMSAxLjUgMSAxIC41IDMuNS0xLjUgMS0xLjUgMi41LTEuNSAyLjUtMS41IDEuNS41IDIuNS41IDIuNSA2LjUgMSAxNi41IDEgMjMgMCAwIDAgMS41LTEgMC0yLjUgMCAwIC41LTEuNS0xLTIuNS0uNS0yLjUtLjUtMiAuNS0zLjUgMS0yIDIuNS0yIDIuNS00LTguNS0xLjUtMTguNS0xLjUtMjcgMHoiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTExIDM4LjVhMzUgMzUgMSAwIDAgMjMgMCIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2VjZWNlYyIgZD0iTTExIDI5YTM1IDM1IDEgMCAxIDIzIDBtLTIxLjUgMi41aDIwbS0yMSAzYTM1IDM1IDEgMCAwIDIyIDBtLTIzIDNhMzUgMzUgMSAwIDAgMjQgMCIvPjwvZz48L3N2Zz4=", "bR": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTkgMzloMjd2LTNIOXptMy41LTcgMS41LTIuNWgxN2wxLjUgMi41em0tLjUgNHYtNGgyMXY0eiIvPjxwYXRoIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMTQgMjkuNXYtMTNoMTd2MTN6Ii8+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIGQ9Ik0xNCAxNi41IDExIDE0aDIzbC0zIDIuNXpNMTEgMTRWOWg0djJoNVY5aDV2Mmg1VjloNHY1eiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2VjZWNlYyIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgc3Ryb2tlLXdpZHRoPSIxIiBkPSJNMTIgMzUuNWgyMW0tMjAtNGgxOW0tMTgtMmgxN20tMTctMTNoMTdNMTEgMTRoMjMiLz48L2c+PC9zdmc+", "bB": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48ZyBmaWxsPSIjMDAwIiBzdHJva2UtbGluZWNhcD0iYnV0dCI+PHBhdGggZD0iTTkgMzZjMy40LTEgMTAuMS40IDEzLjUtMiAzLjQgMi40IDEwLjEgMSAxMy41IDIgMCAwIDEuNi41IDMgMi0uNyAxLTEuNiAxLTMgLjUtMy40LTEtMTAuMS41LTEzLjUtMS0zLjQgMS41LTEwLjEgMC0xMy41IDEtMS40LjUtMi4zLjUtMy0uNSAxLjQtMiAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBzdHJva2U9IiNlY2VjZWMiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0xNy41IDI2aDEwTTE1IDMwaDE1bS03LjUtMTQuNXY1TTIwIDE4aDUiLz48L2c+PC9zdmc+", "bN": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMjIgMTBjMTAuNSAxIDE2LjUgOCAxNiAyOUgxNWMwLTkgMTAtNi41IDgtMjEiLz48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMjQgMThjLjM4IDIuOTEtNS41NSA3LjM3LTggOS0zIDItMi44MiA0LjM0LTUgNC0xLjA0LS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQgMS00LTQgMC0yIDYtMTIgNi0xMnMxLjg5LTEuOSAyLTMuNWMtLjczLTEtLjUtMi0uNS0zIDEtMSAzIDIuNSAzIDIuNWgycy43OC0yIDIuNS0zYzEgMCAxIDMgMSAzIi8+PHBhdGggZmlsbD0iI2VjZWNlYyIgc3Ryb2tlPSIjZWNlY2VjIiBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDBtNS40My05Ljc1YS41IDEuNSAzMCAxIDEtLjg2LS41LjUgMS41IDMwIDEgMSAuODYuNSIvPjxwYXRoIGZpbGw9IiNlY2VjZWMiIHN0cm9rZT0ibm9uZSIgZD0ibTI0LjU1IDEwLjQtLjQ1IDEuNDUuNS4xNWMzLjE1IDEgNS42NSAyLjQ5IDcuOSA2Ljc1UzM1Ljc1IDI5LjA2IDM1LjI1IDM5bC0uMDUuNWgyLjI1bC4wNS0uNWMuNS0xMC4wNi0uODgtMTYuODUtMy4yNS0yMS4zNHMtNS43OS02LjY0LTkuMTktNy4xNnoiLz48L2c+PC9zdmc+", "bP": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxwYXRoIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSIgZD0iTTIyLjUgOWE0IDQgMCAwIDAtMy4yMiA2LjM4IDYuNDggNi40OCAwIDAgMC0uODcgMTAuNjVjLTMgMS4wNi03LjQxIDUuNTUtNy40MSAxMy40N2gyM2MwLTcuOTItNC40MS0xMi40MS03LjQxLTEzLjQ3YTYuNDYgNi40NiAwIDAgMC0uODctMTAuNjVBNC4wMSA0LjAxIDAgMCAwIDIyLjUgOXoiLz48L3N2Zz4="};
+const pimg = (p) => PIECES[p.color + p.type.toUpperCase()];
+const $ = (id) => document.getElementById(id);
+const game = new Chess();
+let pawn = null, me = "w", flipped = false, sel = null, busy = false, wpWhite = 0.5, dragging = null;
+const posKey = (fen) => fen.split(" ").slice(0, 4).join(" ");
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+let startFen = START, review = null, gameHc = [];
+// Handicap (odds games): Pawn starts without the chosen pieces. Squares are given for Black and
+// mirrored when Pawn plays White.
+const HC_ORDER = ["pawn", "knight", "bishop", "rook", "queen"];
+const HC = {
+  pawn: {sq: "f7", name: "its f-pawn", t: "p"},
+  knight: {sq: "b8", name: "a knight", t: "n"},
+  bishop: {sq: "c8", name: "a bishop", t: "b"},
+  rook: {sq: "a8", name: "a rook", t: "r"},
+  queen: {sq: "d8", name: "its queen", t: "q"},
+};
+let handicap = [];
+try {
+  const v = localStorage.getItem("pawn-handicap") || "";
+  const legacy = {queenrook: "queen,rook"}[v] || v;
+  handicap = HC_ORDER.filter(k => legacy.split(",").includes(k));
+} catch (e) {}
+function handicapFen(color, hc) {
+  const pawnSide = color === "w" ? "b" : "w", g = new Chess();
+  let castle = g.fen().split(" ")[2];
+  for (const k of hc) {
+    const sq = HC[k].sq, s = pawnSide === "w" ? sq[0] + (9 - +sq[1]) : sq;
+    g.remove(s);
+    if (s === "a8") castle = castle.replace("q", "");
+    if (s === "a1") castle = castle.replace("Q", "");
+  }
+  const parts = g.fen().split(" ");
+  parts[2] = castle || "-";
+  return parts.join(" ");
+}
+function handicapText(hc) {
+  const names = HC_ORDER.slice().reverse().filter(k => hc.includes(k)).map(k => HC[k].name);
+  return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+}
+function renderHandicap() {
+  const color = me === "b" ? "w" : "b";
+  document.querySelectorAll(".hcp").forEach(b => {
+    const k = b.dataset.k, on = handicap.includes(k);
+    b.querySelector("img").src = PIECES[color + HC[k].t.toUpperCase()];
+    b.setAttribute("aria-pressed", on);
+  });
+}
+
+function keysSoFar() {
+  const g = new Chess(startFen), keys = [posKey(g.fen())];
+  for (const m of game.history({verbose: true})) { g.move(m); keys.push(posKey(g.fen())); }
+  return keys;
+}
+
+function pawnMove() {
+  const best = pawnChoice(pawn.evaluate(game.fen()));
+  game.move({from: best.from, to: best.to, promotion: "q"});
+  pendingAnim = {from: best.from, to: best.to};
+}
+
+// The move Pawn plays in the current position: highest policy logit among legal moves,
+// skipping repetitions when the value head thinks it is winning.
+function pawnChoice(r) {
+  let legal = game.moves({verbose: true}).filter(m => !m.promotion || m.promotion === "q");
+  if (r.value > 0.6) {
+    const keys = new Set(keysSoFar());
+    const fresh = legal.filter(m => { game.move(m); const k = posKey(game.fen()); game.undo(); return !keys.has(k); });
+    if (fresh.length) legal = fresh;
+  }
+  let best = legal[0], bs = -Infinity;
+  for (const m of legal) {
+    const s = r.policy[pawn.uciToIdx(m.from + m.to, r.flip)];
+    if (s > bs) { bs = s; best = m; }
+  }
+  return best;
+}
+
+function updateEval() {
+  if (!pawn) return;
+  if (review) { wpWhite = evalAt(review.ply); return; }
+  const r = pawn.evaluate(game.fen());
+  wpWhite = game.turn() === "w" ? r.value : 1 - r.value;
+  if (game.in_checkmate()) wpWhite = game.turn() === "w" ? 0 : 1;
+  else if (game.game_over()) wpWhite = 0.5;
+}
+
+function outcome() {
+  if (game.in_checkmate()) return (review ? (game.turn() === "w" ? "Black wins" : "White wins") : game.turn() === me ? "Pawn wins" : "You win") + "<small>Checkmate.</small>";
+  if (game.in_stalemate()) return "Draw<small>Stalemate.</small>";
+  if (game.in_threefold_repetition()) return "Draw<small>Threefold repetition.</small>";
+  if (game.insufficient_material()) return "Draw<small>Insufficient material.</small>";
+  if (game.in_draw()) return "Draw<small>Fifty-move rule.</small>";
+  return null;
+}
+
+function render() {
+  const el = $("board"), b = game.board(), hist = game.history({verbose: true}), last = hist[hist.length - 1];
+  const checkSq = game.in_check() ? findKing(game.turn()) : null;
+  const targets = sel ? game.moves({square: sel, verbose: true}).map(m => m.to) : [];
+  let html = "";
+  for (let i = 0; i < 64; i++) {
+    const row = flipped ? 7 - Math.floor(i / 8) : Math.floor(i / 8), col = flipped ? 7 - (i % 8) : i % 8;
+    const name = "abcdefgh"[col] + (8 - row), p = b[row][col];
+    const cls = ["sq", (row + col) % 2 ? "d" : "l"];
+    // While Pawn is about to reply, mark only where your piece landed; Pawn's own move shows both squares.
+    if (last && (name === last.to || (!busy && name === last.from))) cls.push("last");
+    if (name === sel) cls.push("sel");
+    if (name === checkSq) cls.push("chk");
+    if (targets.includes(name)) cls.push("tg", p ? "occ" : "");
+    let inner = p && !(dragging && dragging.from === name) ? `<img class="pc" src="${pimg(p)}" alt="" draggable="false">` : "";
+    if (i % 8 === 0) inner += `<span class="co r">${8 - row}</span>`;
+    if (i >= 56) inner += `<span class="co f">${"abcdefgh"[col]}</span>`;
+    html += `<div class="${cls.join(" ")}" data-sq="${name}">${inner}</div>`;
+  }
+  const load = $("load");
+  el.innerHTML = html;
+  drawArrow();
+  if (pendingAnim) { const a = pendingAnim; pendingAnim = null; runAnim(a); }
+  if (!pawn) el.appendChild(load);
+  $("evalw").style.height = (wpWhite * 100).toFixed(1) + "%";
+  $("evalbar").classList.toggle("flip", flipped);
+  $("wpw").textContent = Math.round(wpWhite * 100) + "%";
+  $("wpb").textContent = (100 - Math.round(wpWhite * 100)) + "%";
+  // Pawn predicts a win probability. Its training targets came from Stockfish centipawns through
+  // Lichess's curve wp = 1 / (1 + exp(-0.00368208 * cp)), so inverting that curve gives a pawn score.
+  const pw = Math.min(0.999, Math.max(0.001, wpWhite)), pawns = Math.log(pw / (1 - pw)) / 0.368208;
+  const fin = game.in_checkmate() ? (game.turn() === "w" ? "0-1" : "1-0") : game.game_over() ? "\u00bd-\u00bd" : null;
+  const mag = Math.abs(pawns) >= 9.95 ? Math.round(Math.abs(pawns)).toString() : Math.abs(pawns).toFixed(1);
+  $("evalcp").textContent = fin || (mag === "0.0" ? "0.0" : (pawns > 0 ? "+" : "\u2212") + mag);
+  const en = $("enum"), whiteAhead = fin ? fin === "1-0" : pawns >= 0;
+  en.textContent = fin ? (fin === "\u00bd-\u00bd" ? "\u00bd" : fin === "1-0" ? "1-0" : "0-1") : mag;
+  en.className = "enum " + (whiteAhead ? "on-w" : "on-b") + ((whiteAhead !== flipped) ? " at-bottom" : " at-top");
+  const out = outcome();
+  $("status").innerHTML = !pawn ? $("status").innerHTML
+    : review ? reviewStatus(out)
+    : out ? out
+    : busy ? `<span class="dots">Pawn is thinking</span><small>One forward pass.</small>`
+    : game.turn() === me ? `Your move<small>You play ${me === "w" ? "White" : "Black"}${game.in_check() ? ", and you are in check" : ""}.</small>`
+    : "Pawn to move";
+  const s = (review ? review.moves : hist).map(m => m.san), cur = review ? review.ply - 1 : s.length - 1;
+  const cell = (i) => s[i] === undefined ? "<span></span>"
+    : `<span><span class="${i === cur ? "cur" : ""}"${review ? ` data-ply="${i + 1}"` : ""}>${esc(s[i])}</span></span>`;
+  const sp = startFen.split(" ");
+  let sh = "", no = +sp[5] || 1, i = 0;
+  if (sp[1] === "b" && s.length) { sh += `<span class="n">${no}.</span><span>...</span>${cell(0)}`; i = 1; no++; }
+  for (; i < s.length; i += 2, no++) sh += `<span class="n">${no}.</span>${cell(i)}${cell(i + 1)}`;
+  const sheet = $("sheet");
+  sheet.innerHTML = sh || `<div class="empty">${me === "w" ? "You have White. Make the first move." : "Pawn opens."}</div>`;
+  const c = review && sheet.querySelector(".cur");
+  sheet.scrollTop = review ? (c ? c.offsetTop - sheet.clientHeight / 2 : 0) : 1e6;
+  $("review").hidden = !review;
+  if (review) drawGraph();
+  $("undo").disabled = busy || !pawn || hist.length === 0 || !!review;
+  $("bw").classList.toggle("pri", me === "w"); $("bb").classList.toggle("pri", me === "b");
+  $("bw").setAttribute("aria-pressed", me === "w"); $("bb").setAttribute("aria-pressed", me === "b");
+  renderHandicap();
+}
+
+function findKing(color) {
+  const b = game.board();
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = b[r][c];
+    if (p && p.type === "k" && p.color === color) return "abcdefgh"[c] + (8 - r);
+  }
+}
+
+function afterHumanMove() {
+  sel = null;
+  if (game.game_over()) { updateEval(); render(); return; }
+  busy = true; render();
+  setTimeout(() => {
+    updateEval(); pawnMove(); busy = false; updateEval(); render();
+  }, ANIM_MS + 40);
+}
+
+// Slide the moved piece from its origin, blurred along the direction of travel.
+// The blur is a horizontal Gaussian applied inside a box rotated to the move's angle;
+// the piece inside is counter-rotated so it stays upright.
+const ANIM_MS = 180;
+let pendingAnim = null, animRaf = 0;
+const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
+function runAnim({from, to}) {
+  if (reduceMotion()) return;
+  const board = $("board"), fe = board.querySelector(`[data-sq="${from}"]`), te = board.querySelector(`[data-sq="${to}"]`);
+  const img = te && te.querySelector("img.pc");
+  if (!fe || !img) return;
+  cancelAnimationFrame(animRaf);
+  board.querySelectorAll(".mv").forEach(n => n.remove());
+  const cell = te.offsetWidth, dx = te.offsetLeft - fe.offsetLeft, dy = te.offsetTop - fe.offsetTop;
+  const dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  const box = document.createElement("div"), inner = document.createElement("div"), clone = img.cloneNode();
+  box.className = "mv";
+  box.style.width = box.style.height = cell + "px";
+  box.style.left = te.offsetLeft + "px"; box.style.top = te.offsetTop + "px";
+  box.style.filter = "url(#mblur)";
+  inner.style.transform = `rotate(${-ang}deg)`;
+  inner.appendChild(clone); box.appendChild(inner); board.appendChild(box);
+  img.style.visibility = "hidden";
+  const blur = $("mblurx"), peak = Math.min(4.5, 1 + dist / cell * 0.8), t0 = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / ANIM_MS), e = 1 - (1 - p) ** 3, left = 1 - e;
+    box.style.transform = `translate(${-dx * left}px,${-dy * left}px) rotate(${ang}deg)`;
+    blur.setAttribute("stdDeviation", `${(peak * Math.sin(Math.PI * Math.min(1, p * 1.15))).toFixed(2)} 0`);
+    if (p < 1) animRaf = requestAnimationFrame(step);
+    else { box.remove(); img.style.visibility = ""; blur.setAttribute("stdDeviation", "0 0"); }
+  };
+  animRaf = requestAnimationFrame(step);
+}
+
+// Promotion picker: Pawn can only promote to a queen (its move head has no slot for the piece),
+// but you can choose. The four pieces open over the promotion square, queen closest.
+let promo = null;
+function closePromo() { if (promo) { promo.el.remove(); promo = null; } }
+function openPromo(from, to, animate) {
+  const sq = $("board").querySelector(`[data-sq="${to}"]`);
+  if (!sq) return;
+  const r = sq.getBoundingClientRect(), b = $("board").getBoundingClientRect();
+  const atTop = r.top - b.top < b.height / 2, names = {q: "Queen", n: "Knight", r: "Rook", b: "Bishop"};
+  const order = atTop ? ["q", "n", "r", "b"] : ["b", "r", "n", "q"];
+  const el = document.createElement("div");
+  el.className = "promo";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Promote to");
+  el.style.left = r.left + "px"; el.style.width = r.width + "px";
+  el.style.top = (atTop ? r.top : r.bottom - 4 * r.height) + "px";
+  el.innerHTML = order.map(t => `<button data-t="${t}" aria-label="${names[t]}"><img src="${PIECES[me + t.toUpperCase()]}" alt="" draggable="false"></button>`).join("");
+  el.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    closePromo();
+    game.move({from, to, promotion: btn.dataset.t});
+    if (animate) pendingAnim = {from, to};
+    afterHumanMove();
+  });
+  document.body.appendChild(el);
+  promo = {el};
+  el.querySelector("button").focus();
+}
+window.addEventListener("pointerdown", (e) => {
+  if (promo && !e.target.closest(".promo")) { e.stopPropagation(); e.preventDefault(); closePromo(); render(); }
+}, true);
+window.addEventListener("keydown", (e) => { if (promo && e.key === "Escape") { closePromo(); render(); } });
+window.addEventListener("resize", () => { if (promo) { closePromo(); render(); } });
+window.addEventListener("scroll", () => { if (promo) { closePromo(); render(); } }, true);
+
+function tryMove(from, to, animate = true) {
+  if (busy || promo || !pawn || game.game_over() || game.turn() !== me) return false;
+  const cand = game.moves({square: from, verbose: true}).filter(m => m.to === to);
+  if (!cand.length) return false;
+  if (cand.some(m => m.promotion)) { sel = null; render(); openPromo(from, to, animate); return true; }
+  game.move({from, to, promotion: "q"});
+  if (animate) pendingAnim = {from, to};
+  afterHumanMove();
+  return true;
+}
+
+function ownPiece(sq) {
+  const p = game.get(sq);
+  return p && p.color === me && game.turn() === me && !busy && !game.game_over();
+}
+
+const sqAt = (x, y) => { const t = document.elementFromPoint(x, y); const s = t && t.closest && t.closest(".sq"); return s ? s.dataset.sq : null; };
+
+// Block the browser's native drag and text selection on the board: otherwise a drag that starts
+// on a selection picks up a ghost image of the whole board instead of the piece.
+$("board").addEventListener("dragstart", (e) => e.preventDefault());
+$("board").addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  try { window.getSelection().removeAllRanges(); } catch (err) {}
+  const sq = sqAt(e.clientX, e.clientY);
+  if (!sq || !pawn) return;
+  if (sel && sel !== sq && tryMove(sel, sq)) return;
+  if (ownPiece(sq)) {
+    const p = game.get(sq);
+    sel = sq;
+    const ghost = document.createElement("img");
+    ghost.className = "pc drag"; ghost.src = pimg(p); ghost.alt = "";
+    ghost.style.width = ghost.style.height = ($("board").clientWidth / 8 * 1.05) + "px";
+    ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px";
+    dragging = {from: sq, ghost, moved: false, x: e.clientX, y: e.clientY};
+    render();
+    document.body.appendChild(ghost);
+  } else { sel = null; render(); }
+});
+window.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  if (Math.hypot(e.clientX - dragging.x, e.clientY - dragging.y) > 4) dragging.moved = true;
+  dragging.ghost.style.left = e.clientX + "px"; dragging.ghost.style.top = e.clientY + "px";
+});
+window.addEventListener("pointerup", (e) => {
+  if (!dragging) return;
+  const d = dragging; dragging = null; d.ghost.remove();
+  const to = sqAt(e.clientX, e.clientY);
+  if (to && to !== d.from && tryMove(d.from, to, !d.moved)) return;
+  if (d.moved) sel = null;
+  render();
+});
+window.addEventListener("pointercancel", () => { if (dragging) { dragging.ghost.remove(); dragging = null; render(); } });
+
+function newGame(color) {
+  fillToken++; review = null; gameHc = handicap.slice(); startFen = handicapFen(color, gameHc);
+  game.load(startFen); me = color; flipped = color === "b"; sel = null; wpWhite = 0.5;
+  updateEval();
+  if (color === "b") { busy = true; render(); setTimeout(() => { pawnMove(); busy = false; updateEval(); render(); }, 60); }
+  else render();
+}
+
+// ---- Game review: import a PGN and step through it with Pawn's opinion of each position ----
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+let fillToken = 0;
+
+function cleanPgn(text) {
+  let t = text.replace(/^﻿/, "").replace(/\r/g, "");
+  t = t.split(/\n\s*\n(?=\s*\[Event\s)/)[0];               // first game of a multi-game file
+  t = t.replace(/\{[^}]*\}/g, " ").replace(/\$\d+/g, " ");  // comments and NAGs
+  while (/\([^()]*\)/.test(t)) t = t.replace(/\([^()]*\)/g, " "); // variations, innermost first
+  return t.split("\n").map(l => /^\s*\[/.test(l) ? l : l.replace(/;.*$/, "")).join("\n").trim();
+}
+
+function loadPgn(text) {
+  const err = $("pgnerr");
+  err.hidden = true;
+  if (!pawn) return false;
+  const t = new Chess();
+  if (!t.load_pgn(cleanPgn(text), {sloppy: true})) {
+    err.textContent = "That doesn't read as a valid PGN. Check the moves, or try one game at a time.";
+    err.hidden = false;
+    return false;
+  }
+  const headers = t.header(), moves = t.history({verbose: true});
+  while (t.undo()) {}
+  const start = t.fen();
+  if (!moves.length) { err.textContent = "No moves found in that game."; err.hidden = false; return false; }
+  const fens = [start], mates = [t.in_checkmate()];
+  for (const m of moves) { t.move(m); fens.push(t.fen()); mates.push(t.in_checkmate()); }
+  startFen = start; gameHc = []; me = null; flipped = false; sel = null;
+  review = {headers, moves, fens, mates, ply: 0, evals: [], best: []};
+  $("impbox").hidden = true;
+  goPly(0, false);
+  fillEvals(++fillToken);
+  return true;
+}
+
+function evalAt(k) {
+  if (review.evals[k] !== undefined) return review.evals[k];
+  const fen = review.fens[k];
+  let wp;
+  if (review.mates[k]) wp = fen.split(" ")[1] === "w" ? 0 : 1;
+  else { const r = pawn.evaluate(fen); wp = fen.split(" ")[1] === "w" ? r.value : 1 - r.value; }
+  return (review.evals[k] = wp);
+}
+
+// Fill the eval graph in the background, one position per tick, so the page stays responsive.
+function fillEvals(token) {
+  const step = () => {
+    if (token !== fillToken || !review) return;
+    const k = review.evals.findIndex((v, i) => v === undefined && i <= review.moves.length);
+    const next = k >= 0 ? k : (review.evals.length <= review.moves.length ? review.evals.length : -1);
+    if (next < 0) { drawGraph(); return; }
+    evalAt(next);
+    if (next % 6 === 0 || next === review.moves.length) drawGraph();
+    setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
+}
+
+function goPly(k, animate = true) {
+  if (!review) return;
+  k = Math.max(0, Math.min(review.moves.length, k));
+  const prev = review.ply;
+  game.load(startFen);
+  for (let j = 0; j < k; j++) game.move(review.moves[j]);
+  review.ply = k; sel = null;
+  if (review.best[k] === undefined) {
+    if (game.game_over()) review.best[k] = null;
+    else {
+      const r = pawn.evaluate(game.fen()), b = pawnChoice(r);
+      review.best[k] = {from: b.from, to: b.to, san: b.san};
+    }
+  }
+  evalAt(k);
+  if (animate && k === prev + 1) pendingAnim = {from: review.moves[k - 1].from, to: review.moves[k - 1].to};
+  updateEval();
+  render();
+}
+
+function moveLabel(k) {
+  const parts = review.fens[k - 1].split(" "), no = parts[5], white = parts[1] === "w";
+  return `${no}${white ? "." : "..."} ${review.moves[k - 1].san}`;
+}
+
+function reviewStatus(out) {
+  const h = review.headers, k = review.ply, total = review.moves.length;
+  const title = `${esc(h.White || "White")} vs ${esc(h.Black || "Black")}`;
+  let line = (k === 0 ? "Start position" : `After ${esc(moveLabel(k))}`) + `, ply ${k} of ${total}.`;
+  const b = review.best[k], played = review.moves[k];
+  if (out) line += " " + out.replace(/<small>(.*)<\/small>/, ": $1");
+  else if (b) line += ` Pawn would play <b>${esc(b.san)}</b>` + (played ? (played.san === b.san ? ", as played." : `, the game went ${esc(played.san)}.`) : ".");
+  if (k === total && !out && h.Result && h.Result !== "*") line += ` Result ${esc(h.Result)}.`;
+  const meta = [h.Event, h.Date].filter(v => v && !/^\?/.test(v)).map(esc).join(", ");
+  return `${title}<small>${meta ? meta + "<br>" : ""}${line}</small>`;
+}
+
+function drawArrow() {
+  if (!review || game.game_over()) return;
+  const b = review.best[review.ply];
+  if (!b) return;
+  const xy = (sq) => {
+    let c = sq.charCodeAt(0) - 97, r = 8 - +sq[1];
+    if (flipped) { c = 7 - c; r = 7 - r; }
+    return [c + 0.5, r + 0.5];
+  };
+  const [x1, y1] = xy(b.from), [x2, y2] = xy(b.to), len = Math.hypot(x2 - x1, y2 - y1);
+  const ux = (x2 - x1) / len, uy = (y2 - y1) / len, hx = x2 - ux * 0.38, hy = y2 - uy * 0.38;
+  const px = -uy, py = ux, w = 0.24;
+  const svg = `<svg class="arrow" viewBox="0 0 8 8" aria-hidden="true"><g fill="rgba(255,150,30,.85)" stroke="rgba(255,150,30,.85)">
+    <line x1="${x1 + ux * 0.18}" y1="${y1 + uy * 0.18}" x2="${hx}" y2="${hy}" stroke-width="0.17" stroke-linecap="round"/>
+    <polygon stroke="none" points="${x2 - ux * 0.1},${y2 - uy * 0.1} ${hx + px * w},${hy + py * w} ${hx - px * w},${hy - py * w}"/></g></svg>`;
+  $("board").insertAdjacentHTML("beforeend", svg);
+}
+
+function drawGraph() {
+  const g = $("graph");
+  if (!review || g.closest("[hidden]")) return;
+  const W = g.clientWidth || 300, H = g.clientHeight || 56, n = review.moves.length;
+  let last = 0.5, pts = [];
+  for (let k = 0; k <= n; k++) {
+    if (review.evals[k] !== undefined) last = review.evals[k];
+    pts.push(`${(k / Math.max(1, n) * W).toFixed(1)},${((1 - last) * H).toFixed(1)}`);
+  }
+  const cx = (review.ply / Math.max(1, n) * W).toFixed(1);
+  g.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  g.innerHTML = `<rect width="${W}" height="${H}" fill="#2a2a2a"/>
+    <polygon points="0,${H} ${pts.join(" ")} ${W},${H}" fill="#f3f1ea"/>
+    <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#8a8a8a" stroke-width="1" stroke-dasharray="3 3"/>
+    <line x1="${cx}" x2="${cx}" y1="0" y2="${H}" stroke="#e0b43a" stroke-width="2.5"/>`;
+}
+
+$("graph").addEventListener("click", (e) => {
+  if (!review) return;
+  const r = $("graph").getBoundingClientRect();
+  goPly(Math.round((e.clientX - r.left) / r.width * review.moves.length), false);
+});
+$("sheet").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-ply]");
+  if (t && review) goPly(+t.dataset.ply, false);
+});
+$("nfirst").onclick = () => goPly(0, false);
+$("nprev").onclick = () => goPly(review.ply - 1, false);
+$("nnext").onclick = () => goPly(review.ply + 1);
+$("nlast").onclick = () => goPly(review.moves.length, false);
+$("fromhere").onclick = () => {
+  fillToken++;
+  review = null; me = game.turn(); flipped = me === "b"; sel = null;
+  updateEval(); render();
+};
+document.addEventListener("keydown", (e) => {
+  if (!review || e.target.closest("textarea,input,select")) return;
+  const k = {ArrowLeft: review.ply - 1, ArrowRight: review.ply + 1, Home: 0, End: review.moves.length}[e.key];
+  if (k === undefined) return;
+  e.preventDefault();
+  goPly(k, e.key === "ArrowRight");
+});
+$("imp").onclick = () => { $("impbox").hidden = !$("impbox").hidden; if (!$("impbox").hidden) $("pgntext").focus(); };
+$("pgncancel").onclick = () => { $("impbox").hidden = true; $("pgnerr").hidden = true; };
+$("pgnload").onclick = () => loadPgn($("pgntext").value);
+$("pgnfile").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (f) { const txt = await f.text(); $("pgntext").value = txt; loadPgn(txt); }
+  e.target.value = "";
+};
+window.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); document.body.classList.add("dropping"); } });
+window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
+window.addEventListener("drop", async (e) => {
+  document.body.classList.remove("dropping");
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  e.preventDefault();
+  const txt = await f.text();
+  $("pgntext").value = txt;
+  if (!loadPgn(txt)) $("impbox").hidden = false;
+});
+new ResizeObserver(() => drawGraph()).observe($("graph"));
+// Wide board: the board takes the full page width and the panel moves below it.
+function setWide(on) {
+  document.body.classList.toggle("theater", on);
+  $("wide").setAttribute("aria-pressed", on);
+  const lbl = on ? "Exit wide board" : "Wide board";
+  $("widelbl").textContent = lbl; $("wide").setAttribute("aria-label", lbl); $("wide").title = lbl + " (T)";
+  try { localStorage.setItem("pawn-wide", on ? "1" : "0"); } catch (e) {}
+  drawGraph();
+}
+$("wide").onclick = () => setWide(!document.body.classList.contains("theater"));
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "t" || e.key === "T") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest("textarea,input,select")) setWide(!document.body.classList.contains("theater"));
+});
+try { if (localStorage.getItem("pawn-wide") === "1") setWide(true); } catch (e) {}
+document.querySelectorAll(".hcp").forEach(b => b.onclick = () => {
+  if (busy) return;
+  const k = b.dataset.k;
+  handicap = HC_ORDER.filter(x => x === k ? !handicap.includes(k) : handicap.includes(x));
+  try { localStorage.setItem("pawn-handicap", handicap.join(",")); } catch (err) {}
+  newGame(me || "w");
+});
+$("bw").onclick = () => newGame("w");
+$("bb").onclick = () => newGame("b");
+$("flip").onclick = () => { flipped = !flipped; render(); };
+$("undo").onclick = () => {
+  if (busy) return;
+  game.undo();
+  if (game.turn() !== me) game.undo();
+  if (game.history().length === 0 && me === "b") { newGame("b"); return; }
+  sel = null; updateEval(); render();
+};
+
+
+async function boot(saved) {
+  render();
+  try {
+    const res = await fetch("../weights/pawn-1m.safetensors");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const reader = res.body.getReader(), chunks = [];
+    let got = 0;
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      $("load").innerHTML = `Loading Pawn<br>${Math.round(got / 1024)} KB of about 1,950 KB`;
+    }
+    const buf = new Uint8Array(got); let o = 0;
+    for (const c of chunks) { buf.set(c, o); o += c.length; }
+    pawn = createPawn(buf.buffer, CFG);
+  } catch (err) {
+    $("load").textContent = "Could not load the model: " + err.message;
+    $("status").innerHTML = "Model failed to load<small>Reload the page to try again.</small>";
+    return;
+  }
+  $("load").hidden = true;
+  if (saved && Array.isArray(saved.moves) && saved.moves.length) {
+    me = saved.me === "b" ? "b" : "w"; flipped = !!saved.flipped;
+    for (const m of saved.moves) if (!game.move(m)) break;
+    updateEval();
+    if (!game.game_over() && game.turn() !== me) { busy = true; render(); setTimeout(() => { pawnMove(); busy = false; updateEval(); render(); }, 60); return; }
+    render();
+  } else newGame("w");
+}
+boot({});
+}
+</script>
+
+</body>
+</html>
