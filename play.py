@@ -1,7 +1,7 @@
 """Play Pawn against Stockfish at fixed UCI_Elo levels.
 
     uv run play.py weights/pawn-1m --levels 1600 1900 2200 --games 200 --avoid-repetition
-    uv run play.py weights/pawn-1m --search mcts --nodes 256 --levels 2200 2500 2800
+    uv run play.py weights/pawn-1m --search mcts --nodes 256 --levels 3000 --movetime 2 --procs 12
 
 Without --search, Pawn plays from its policy alone (one forward pass per move).
 """
@@ -34,8 +34,8 @@ def lc0(weights):
     return e
 
 
-def play_level(engine, level, games, movetime, open_plies, temp, seed, avoid_repetition):
-    return play_match(engine, lambda: stockfish(level), games, games, chess.engine.Limit(time=movetime),
+def play_level(engine, level, games, movetime, open_plies, temp, seed, avoid_repetition, procs=None):
+    return play_match(engine, lambda: stockfish(level), procs or games, games, chess.engine.Limit(time=movetime),
                       False, open_plies, temp, seed, avoid_repetition)
 
 
@@ -142,7 +142,8 @@ def main():
     ap.add_argument("--policy-temp", type=float, default=1.3)
     ap.add_argument("--lc0", nargs="+", help="play Lc0 with these weight files instead of Stockfish")
     ap.add_argument("--lc0-nodes", type=int, default=1, help="Lc0 nodes per move (1 = policy only)")
-    ap.add_argument("--procs", type=int, default=8, help="Lc0 processes")
+    ap.add_argument("--procs", type=int, help="opponent processes; keep at or below the core count for "
+                    "longer movetimes (default: 8 for Lc0, one per game for Stockfish)")
     ap.add_argument("--openings-seed", type=int, default=1234)
     args = ap.parse_args()
 
@@ -163,7 +164,7 @@ def main():
         openings = make_openings(Engine(model), (args.games + 1) // 2, args.open_plies, seed=args.openings_seed)
         for k, weights in enumerate(args.lc0):
             w, d, l, s, draws, _ = play_match(
-                engine, lambda: lc0(weights), args.procs, args.games, chess.engine.Limit(nodes=args.lc0_nodes),
+                engine, lambda: lc0(weights), args.procs or 8, args.games, chess.engine.Limit(nodes=args.lc0_nodes),
                 True, args.open_plies, args.temp, k, args.avoid_repetition, openings,
             )
             diff = 400 * math.log10(max(s, 1e-3) / max(1 - s, 1e-3))
@@ -173,7 +174,7 @@ def main():
     results = []
     for k, level in enumerate(args.levels):
         w, d, l, s, draws, _ = play_level(
-            engine, level, args.games, args.movetime, args.open_plies, args.temp, k, args.avoid_repetition
+            engine, level, args.games, args.movetime, args.open_plies, args.temp, k, args.avoid_repetition, args.procs
         )
         perf = level + 400 * math.log10(max(s, 1e-3) / max(1 - s, 1e-3))
         print(f"vs SF {level}: +{w} ={d} -{l}  score {s:.3f}  perf {perf:.0f}  draws {dict(draws)}", flush=True)

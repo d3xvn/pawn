@@ -61,6 +61,15 @@ Variants at 256 nodes: draw score −0.1 gave 52% (37 / 30 / 33); tree reuse gav
 
 Maximum-likelihood estimate: 3057. 89 of the 118 draws are threefold repetitions.
 
+These used play.py's default 0.05 s per move, far below the 120s+1s time control UCI_Elo is
+calibrated at, which weakens the top levels. At 2 s per move (12 Stockfish processes, one per core):
+
+| Level | W / D / L | Score | Performance |
+|---|---|---|---|
+| 3000 | 4 / 65 / 31 | 36.5% | 2904 |
+| 3190 (10 games) | 0 / 5 / 5 | 25% | ~3000 |
+| 3000 (30 more games, played until Pawn's first mate) | 1 / 21 / 8 | 38.3% | ~2918 |
+
 ## Value fine-tune on search positions (not adopted)
 
 170K positions visited by Pawn's 256-node self-play search, labelled by Stockfish (depth 10,

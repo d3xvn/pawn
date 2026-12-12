@@ -117,17 +117,19 @@ noticeably worse on the tactical positions search visits than on positions from 
 it. Fine-tuning on 170K search positions labelled by Stockfish at depth 10 fixed the loss on
 those positions but made play worse, so the released weights are unchanged.
 
-Against fixed-strength Stockfish 19 (100 games per level), 256 nodes scores 49% at UCI_Elo 3000
-and 41% at 3190, an estimate of about 3060 on that scale, against about 2109 without search.
-That's near the top of Stockfish's limited-strength range, and three quarters of the draws are
-repetitions, so treat it as rough.
+Against fixed-strength Stockfish 19 at 2 s per move, 256 nodes scores 36.5% at UCI_Elo 3000
+(4 / 65 / 31 over 100 games), an estimate of about 2900 on that scale, against about 2109 without
+search. An earlier run gave Stockfish only 0.05 s per move, far below the 120s+1s time control
+UCI_Elo is calibrated at, and overstated this as about 3060. Full-strength Stockfish 19 is rated
+about 3650 on CCRL 40/15; UCI_Elo tops out at 3190. Most draws are repetitions, so treat the
+estimate as rough. Details are in [`results/search.md`](results/search.md).
 
 The search settings (`c_init` 0.8, first-play-urgency reduction 0.6, policy temperature 1.3) were
 tuned on the first 1,000 puzzles with [`tune_search.py`](tune_search.py). The tuning moved the
 256-node score against Lc0 128x10 from 42% to 57%.
 
 ```bash
-uv run play.py weights/pawn-1m --search mcts --nodes 256 --levels 3000 3190 --games 100
+uv run play.py weights/pawn-1m --search mcts --nodes 256 --levels 3000 --games 100 --movetime 2 --procs 12
 uv run play.py weights/pawn-1m --search mcts --nodes 256 --lc0 maia-1900.pb.gz --lc0-nodes 256
 ```
 
