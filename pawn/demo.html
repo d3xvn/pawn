@@ -36,6 +36,10 @@
   .bar { height: 14px; border-radius: 7px; background: #111; overflow: hidden; margin: 6px 0 2px; }
   .bar > div { height: 100%; background: #f0f0f0; transition: width .3s; }
   .small { font-size: 12px; color: #a09d98; }
+  #cands { margin-top: 14px; }
+  .cand { display: flex; justify-content: space-between; padding: 1px 0;
+          font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .cand .pct { color: #a09d98; }
   #moves { background: #1e1d1b; border-radius: 4px; padding: 10px; height: 230px; overflow-y: auto;
            font-family: ui-monospace, Menlo, monospace; font-size: 13px; white-space: pre-wrap; margin-top: 14px; }
 </style>
@@ -53,6 +57,7 @@
     <div class="small">Model's estimate of White's win probability</div>
     <div class="bar"><div id="wp" style="width:50%"></div></div>
     <div class="small" id="wpText"></div>
+    <div id="cands"></div>
     <div id="moves"></div>
     <p class="small">The model picks moves with a single forward pass: no search. It sees only the
       current position, not the game history. Pawns always promote to a queen.</p>
@@ -100,6 +105,12 @@ function render() {
   const wp = S.white_win_prob;
   document.getElementById("wp").style.width = (wp * 100).toFixed(1) + "%";
   document.getElementById("wpText").textContent = `White ${(wp * 100).toFixed(0)}% · Black ${(100 - wp * 100).toFixed(0)}%`;
+  const pct = x => (x * 100).toFixed(0) + "%";
+  const top = busy ? [] : S.candidates.slice(0, 8).map(c =>
+    `<div class="cand"><span>${c.san}</span><span class="pct">${pct(c.win)} win · ${pct(c.policy)} policy</span></div>`);
+  const side = S.turn === "w" ? "White" : "Black";
+  document.getElementById("cands").innerHTML = top.length
+    ? `<div class="small">Best moves for ${side} by the model's win probability</div>` + top.join("") : "";
   const box = document.getElementById("moves");
   box.textContent = S.san || "—"; box.scrollTop = box.scrollHeight;
   let st;
