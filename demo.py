@@ -12,6 +12,7 @@ import chess
 
 from pawn.engine import Engine
 from pawn.model import count_params, load
+from pawn.openings import opening
 
 PAGE = Path(__file__).parent / "pawn" / "demo.html"
 
@@ -24,6 +25,7 @@ def board_from(moves):
 
 
 def state(board: chess.Board, engine: Engine):
+    book = opening(board)
     _, val, _ = engine.logits([board])
     white_wp = float(val[0]) if board.turn == chess.WHITE else 1 - float(val[0])
     out = board.outcome(claim_draw=True)
@@ -31,6 +33,7 @@ def state(board: chess.Board, engine: Engine):
         "fen": board.fen(),
         "moves": [m.uci() for m in board.move_stack],
         "san": chess.Board().variation_san(board.move_stack) if board.move_stack else "",
+        "opening": f"{book[0]} {book[1]}" if book else None,
         "legal": [m.uci() for m in board.legal_moves],
         "turn": "w" if board.turn == chess.WHITE else "b",
         "check": board.is_check(),
@@ -86,6 +89,7 @@ def main():
     args = ap.parse_args()
     model = load(args.checkpoint)
     engine = Engine(model)
+    opening(chess.Board())  # build the opening index before the first request
     info = {"name": Path(args.checkpoint).name, "params": count_params(model)}
     print(f"Pawn ({info['params']:,} params) at http://localhost:{args.port}", flush=True)
     HTTPServer(("127.0.0.1", args.port), make_handler(engine, info)).serve_forever()

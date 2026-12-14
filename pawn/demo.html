@@ -50,6 +50,7 @@
     <button onclick="newGame('b')">New game as Black</button>
     <button onclick="takeBack()">Take back</button>
     <div class="status" id="status"></div>
+    <div class="small" id="opening" style="margin-bottom: 8px"></div>
     <div class="small">Model's estimate of White's win probability</div>
     <div class="bar"><div id="wp" style="width:50%"></div></div>
     <div class="small" id="wpText"></div>
@@ -107,6 +108,7 @@ function render() {
   else if (busy) st = "Pawn is thinking…";
   else st = S.turn === me ? "Your move" + (S.check ? " — check!" : "") : "Pawn to move";
   document.getElementById("status").textContent = st;
+  document.getElementById("opening").textContent = S.opening || "";
 }
 
 function click(name, p) {
